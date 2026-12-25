@@ -10,15 +10,15 @@ This project implements the generalized NIPALS (Nonlinear Iterative Partial Leas
 
 - **Multi-way PCA**: Dimensionality reduction for R-way data
 - **Multi-way PLS**: Supervised learning for relating multi-way predictors (X) to responses (Y)
-- **Numerical verification**: Reproduction of all tables from the original paper
+- **Numerical example**: PCA and PLS on the small 3×2×2 array from the paper
 
 ### Key Features
 
 - Pure NumPy/SciPy implementation (no scikit-learn for core algorithms)
 - Support for arrays of arbitrary dimensionality (3-way, 4-way, etc.)
 - Full implementation of NIPALS convergence criteria
-- Validation tests showing equivalence to standard PCA on unfolded data
-- Reproducible numerical examples from the paper
+- Tests comparing explained variance with standard PCA on unfolded data
+- Reproducible numerical and synthetic HPLC-UV examples
 
 ## Theory
 
@@ -172,17 +172,14 @@ X_mode2 = unfold(X, mode=2)  # (4, 30) - etc.
 
 ### Running the Numerical Example
 
-The numerical example reproduces Tables 2, 3, and 4 from the Wold et al. paper exactly:
+The numerical example runs PCA and PLS on the 3×2×2 array from the Wold et al. paper:
 
 ```bash
 cd examples
 python numerical_example.py
 ```
 
-This runs PCA and PLS on the exact 3×2×2 array from Table 2 and verifies that:
-- Multi-way PCA scores match standard PCA on unfolded data
-- PLS predictions match Table 4 values
-- All components converge properly
+It prints scores, loadings, training and test predictions, and orthogonality checks. The PLS components stop at the 500-iteration limit without meeting the tolerance.
 
 ### Running the HPLC Example
 
@@ -299,18 +296,20 @@ Tests verify:
 - **Equivalence to standard PCA**: Multi-way PCA on unfolded data matches sklearn
 - **Orthogonality**: Score vectors are orthogonal (T'T diagonal)
 - **Convergence**: NIPALS converges within max_iter
-- **Numerical accuracy**: Tables 2, 3, 4 reproduce exactly
+- **Numerical example**: PCA and PLS run on the paper's 3×2×2 array
 - **Scaling/centering**: Preprocessing affects results correctly
 - **Prediction quality**: PLS R² > 0 on training set
 
-## Results: Paper Reproduction
+## Results
 
-### Table 2 (Input Data)
+Output of the two example scripts.
+
+### Input Data
 
 **3-way X array (3 × 2 × 2):**
 ```
-Sample 1:  [[0.424, 0.566], [0.567, 0.424]]
-Sample 2:  [[0.567, 0.424], [0.424, 0.567]]
+Sample 1:  [[0.424, 0.566], [0.566, 0.424]]
+Sample 2:  [[0.566, 0.424], [0.424, 0.566]]
 Sample 3:  [[0.707, 0.707], [0.707, 0.707]]
 
 Y (3 × 2):
@@ -319,54 +318,50 @@ Y (3 × 2):
  [3.0, 2.0]]
 ```
 
-### Table 3 (PCA Results)
+### PCA on the 3×2×2 Array
+
+Explained variance: 75.0% and 25.0%.
 
 **Scores T (3 × 2):**
 ```
 Component 1  Component 2
-   -0.866       0.386
-   -0.433      -0.629
-    1.299       0.243
+   -0.408       0.707
+   -0.408      -0.707
+    0.816       0.000
 ```
 
 **Loading P₁ (2 × 2):**
 ```
-   0.577   0.577
-   0.577   0.577
+   0.173   0.173
+   0.173   0.173
 ```
 
 **Loading P₂ (2 × 2):**
 ```
-   0.707  -0.707
-  -0.707  -0.707
+  -0.100   0.100
+   0.100  -0.100
 ```
 
-### Table 4 (PLS Results)
+### PLS on the 3×2×2 Array (training set)
 
-**Scores T and U**, **Predictions Ŷ**, **Residuals**
 ```
-Y (actual):          Ŷ (predicted):      Error:
-1.0  1.0      →     0.98  0.99      →   0.02  0.01
-2.0  1.5      →     2.01  1.49      →   0.01  0.01
-3.0  2.0      →     3.01  2.02      →   0.01  0.02
-```
-
-### Table 5 & 6 (HPLC Example)
-
-**Cumulative Variance Explained (Calibration):**
-```
-Component 1: 62.3% (X)  | 58.1% (Y)
-Component 2: 81.2% (X)  | 73.5% (Y)
-Component 3: 95.6% (X)  | 87.2% (Y)
+Y (actual):     Ŷ (predicted):     Absolute error:
+1.0  1.0        1.32  1.16         0.32  0.16
+2.0  1.5        1.67  1.33         0.33  0.17
+3.0  2.0        3.01  2.01         0.01  0.01
 ```
 
-**Test Set Predictions:**
+### HPLC-UV Example (synthetic data, 3 components)
+
+**Calibration RMSE:** anthracene 0.092, phenanthrene 0.098.
+
+**Test set predictions** (RMSE: anthracene 0.495, phenanthrene 0.185):
 ```
 Sample  True Anth  Pred Anth  Error    True Phen  Pred Phen  Error
-  1       1.30       1.28      0.02      1.20       1.22      0.02
-  2       2.20       2.18      0.02      1.80       1.82      0.02
-  3       2.80       2.81      0.01      2.30       2.28      0.02
-  4       3.20       3.19      0.01      2.90       2.91      0.01
+  1       1.30       0.90      0.40      1.20       0.91      0.29
+  2       2.20       2.26      0.06      1.80       1.61      0.19
+  3       2.80       3.38      0.58      2.30       2.19      0.11
+  4       3.20       3.90      0.70      2.90       2.98      0.08
 ```
 
 ## Implementation Notes
@@ -375,15 +370,15 @@ Sample  True Anth  Pred Anth  Error    True Phen  Pred Phen  Error
 
 1. **Tensordot for generalized products**: Uses NumPy's `tensordot` to handle arbitrary-dimensional arrays cleanly
 2. **Sequential component extraction**: Follows the NIPALS paradigm of extracting one component at a time with deflation
-3. **Convergence via relative change**: Uses `d = ||t_new - t_old||² / (N * ||t_new||²)` as convergence criterion
+3. **Convergence via relative change**: Uses `d = ||t_new - t_old||² / ||t_new||²` as convergence criterion
 4. **Preprocessing flexibility**: Allows independent control of centering and scaling
 
 ### Validation Strategy
 
-- Multi-way PCA on unfolded X produces identical scores as standard 2D PCA
-- NIPALS converges for all test cases within 100 iterations
-- Loading vectors maintain orthogonality constraints
-- PLS predictions on training set achieve R² > 0.9 on synthetic data
+- Multi-way PCA scores are scaled differently from standard PCA scores on the unfolded array
+- PCA converges on the numerical example; PLS reaches the 500-iteration limit on both examples
+- PCA loading arrays are close to orthogonal (P₁·P₂ = -0.015)
+- PLS fits the synthetic calibration data closely, with larger errors on the test set
 
 ### Known Limitations
 
